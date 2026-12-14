@@ -1,14 +1,17 @@
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getCurrentProfile } from "@/lib/auth/actions";
 import { getProfiles } from "@/lib/admin/account-actions";
-import { getAllTheatres, getEffectiveTheatreId, getEffectiveTheatreIdStrict } from "@/lib/theatre-context";
+import { getAllTheatres, THEATRE_COOKIE } from "@/lib/theatre-context";
 import { AccountsClient } from "./accounts-client";
 
 export const metadata: Metadata = {
   title: "Accounts Management | CineBites",
   description: "Manage staff accounts and roles",
 };
+
+export const dynamic = "force-dynamic";
 
 export default async function AccountsPage() {
   const session = await getCurrentProfile();
@@ -17,7 +20,7 @@ export default async function AccountsPage() {
     redirect("/auth/login");
   }
 
-  const { role, permissions } = session.profile;
+  const { role, permissions, theatre_id } = session.profile;
   const hasAccess = 
     role === "super_admin" || 
     (role === "admin" && permissions?.includes("accounts"));
@@ -26,11 +29,16 @@ export default async function AccountsPage() {
     redirect("/auth/unauthorized");
   }
 
-  const [profiles, theatres, effectiveTheatreId, defaultTheatreId] = await Promise.all([
+  const cookieStore = await cookies();
+  const cookieVal = cookieStore.get(THEATRE_COOKIE)?.value;
+  const effectiveTheatreId = role === "super_admin"
+    ? (!cookieVal || cookieVal === "all" ? null : cookieVal)
+    : theatre_id;
+  const defaultTheatreId = effectiveTheatreId ?? theatre_id;
+
+  const [profiles, theatres] = await Promise.all([
     getProfiles(),
     role === "super_admin" ? getAllTheatres() : Promise.resolve([]),
-    getEffectiveTheatreId(),
-    getEffectiveTheatreIdStrict(),
   ]);
 
   return (

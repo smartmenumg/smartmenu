@@ -1,7 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/server";
-import { getCurrentProfile, createStaffUser } from "@/lib/auth/actions";
+import { getCurrentProfile } from "@/lib/auth/actions";
 import { getEffectiveTheatreId } from "@/lib/theatre-context";
 import { createUserSchema } from "@/lib/validations/schemas";
 import { revalidatePath } from "next/cache";
@@ -199,38 +199,73 @@ export async function createStaffAccount(params: {
   permissions: string[];
   theatre_id: string;
 }): Promise<{ error?: string }> {
-  const scope = await getAccountsScope();
-  if (!scope) {
-    return { error: "Unauthorized" };
+  try {
+    const scope = await getAccountsScope();
+    if (!scope) {
+      return { error: "Unauthorized" };
+    }
+
+    // Validate input
+    const parsed = createUserSchema.safeParse({
+      email: params.email,
+      password: params.password,
+      role: params.role,
+      full_name: params.full_name,
+    });
+    if (!parsed.success) {
+      return { error: parsed.error.issues[0].message };
+    }
+
+    const rawTheatreId = params.theatre_id?.trim();
+    const targetTheatreId = scope.isSuperAdmin
+      ? (rawTheatreId && rawTheatreId !== "all"
+          ? rawTheatreId
+          : scope.effectiveTheatreId || scope.session.profile.theatre_id)
+      : scope.session.profile.theatre_id;
+
+    const adminClient = await createAdminClient();
+
+    // 1. Create auth user
+    const { data: newUser, error: createError } = await adminClient.auth.admin.createUser({
+      email: parsed.data.email,
+      password: parsed.data.password,
+      email_confirm: true,
+    });
+
+    if (createError || !newUser.user) {
+      return { error: createError?.message ?? "Failed to create user." };
+    }
+
+    // 2. Insert profile row
+    const profilePayload = {
+      id: newUser.user.id,
+      theatre_id: targetTheatreId,
+      role: parsed.data.role,
+      full_name: parsed.data.full_name,
+      active: true,
+      permissions: params.permissions ?? [],
+    };
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { error: profileError } = await adminClient.from("profiles").insert(profilePayload as any);
+
+    if (profileError) {
+      await adminClient.auth.admin.deleteUser(newUser.user.id);
+      return { error: profileError.message || "Failed to create user profile." };
+    }
+
+    await logAudit({
+      userId: scope.session.user.id,
+      action: "account.created",
+      entityType: "profiles",
+      entityId: newUser.user.id,
+      metadata: { email: parsed.data.email, role: parsed.data.role, theatre_id: targetTheatreId },
+    });
+
+    revalidatePath("/dashboard/super-admin/accounts");
+    return {};
+  } catch (err) {
+    console.error("createStaffAccount error:", err);
+    return { error: err instanceof Error ? err.message : "Failed to create account." };
   }
-
-  // Validate input
-  const parsed = createUserSchema.safeParse({
-    email: params.email,
-    password: params.password,
-    role: params.role,
-    full_name: params.full_name,
-  });
-  if (!parsed.success) {
-    return { error: parsed.error.issues[0].message };
-  }
-
-  const targetTheatreId = scope.isSuperAdmin
-    ? (params.theatre_id || scope.effectiveTheatreId || scope.session.profile.theatre_id)
-    : scope.session.profile.theatre_id;
-
-  const result = await createStaffUser({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    role: parsed.data.role,
-    fullName: parsed.data.full_name,
-    permissions: params.permissions,
-    theatreId: targetTheatreId,
-    createdBy: scope.session.user.id,
-  });
-
-  if (result.error) return { error: result.error };
-
-  revalidatePath("/dashboard/super-admin/accounts");
-  return {};
 }

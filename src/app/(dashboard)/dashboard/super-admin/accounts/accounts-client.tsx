@@ -121,13 +121,17 @@ function CreateStaffModal({ onClose, theatres, defaultTheatreId }: { onClose: ()
     }
 
     startTransition(async () => {
-      setError(null);
-      const res = await createStaffAccount(form);
-      if (res.error) {
-        setError(res.error);
-      } else {
-        setSuccess(true);
-        setTimeout(onClose, 1400);
+      try {
+        setError(null);
+        const res = await createStaffAccount(form);
+        if (res?.error) {
+          setError(res.error);
+        } else {
+          setSuccess(true);
+          setTimeout(onClose, 1400);
+        }
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to create account. Please try again.");
       }
     });
   };
@@ -370,10 +374,14 @@ function EditPermissionsModal({
       return;
     }
     startTransition(async () => {
-      setError(null);
-      const res = await updateProfilePermissions(profile.id, permissions);
-      if (res.error) setError(res.error);
-      else onClose();
+      try {
+        setError(null);
+        const res = await updateProfilePermissions(profile.id, permissions);
+        if (res?.error) setError(res.error);
+        else onClose();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to update permissions.");
+      }
     });
   };
 
@@ -473,17 +481,25 @@ export function AccountsClient({
 
   const handleToggleActive = (profileId: string, currentStatus: boolean) => {
     startTransition(async () => {
-      setError(null);
-      const res = await toggleProfileActive(profileId, currentStatus);
-      if (res.error) setError(res.error);
+      try {
+        setError(null);
+        const res = await toggleProfileActive(profileId, currentStatus);
+        if (res?.error) setError(res.error);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to update account status.");
+      }
     });
   };
 
   const handleRoleChange = (profileId: string, newRole: UserRole) => {
     startTransition(async () => {
-      setError(null);
-      const res = await updateProfileRole(profileId, newRole);
-      if (res.error) setError(res.error);
+      try {
+        setError(null);
+        const res = await updateProfileRole(profileId, newRole);
+        if (res?.error) setError(res.error);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to update role.");
+      }
     });
   };
 
