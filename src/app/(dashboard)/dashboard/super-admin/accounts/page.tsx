@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth/actions";
 import { getProfiles } from "@/lib/admin/account-actions";
-import { getAllTheatres, getEffectiveTheatreIdStrict } from "@/lib/theatre-context";
+import { getAllTheatres, getEffectiveTheatreId, getEffectiveTheatreIdStrict } from "@/lib/theatre-context";
 import { AccountsClient } from "./accounts-client";
 
 export const metadata: Metadata = {
@@ -26,9 +26,12 @@ export default async function AccountsPage() {
     redirect("/auth/unauthorized");
   }
 
-  const profiles = await getProfiles();
-  const theatres = role === "super_admin" ? await getAllTheatres() : [];
-  const effectiveTheatreId = await getEffectiveTheatreIdStrict();
+  const [profiles, theatres, effectiveTheatreId, defaultTheatreId] = await Promise.all([
+    getProfiles(),
+    role === "super_admin" ? getAllTheatres() : Promise.resolve([]),
+    getEffectiveTheatreId(),
+    getEffectiveTheatreIdStrict(),
+  ]);
 
   return (
     <div className="p-6 md:p-10 space-y-8 max-w-5xl mx-auto">
@@ -45,7 +48,8 @@ export default async function AccountsPage() {
         initialProfiles={profiles} 
         currentUserId={session.user.id} 
         theatres={theatres}
-        effectiveTheatreId={effectiveTheatreId}
+        effectiveTheatreId={defaultTheatreId}
+        isAllTheatresView={role === "super_admin" && effectiveTheatreId === null}
       />
     </div>
   );

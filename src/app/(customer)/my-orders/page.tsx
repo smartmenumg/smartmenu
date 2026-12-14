@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 function MyOrdersContent() {
   const [tokens, setTokens] = useState<string[]>([]);
   const searchParams = useSearchParams();
-  const theatreSlug = searchParams.get("t");
+  const theatreSlug = (searchParams.get("t") || searchParams.get("") || searchParams.get("theatre"))?.trim().toLowerCase() || null;
   const storageKey = theatreSlug ? `order_history_${theatreSlug}` : "order_history";
 
   useEffect(() => {
@@ -48,7 +48,7 @@ function MyOrdersContent() {
             <p className="text-white/30 text-sm text-center">
               No past orders found on this device.<br />Orders placed from this browser will appear here.
             </p>
-            <Link href="/order" className="btn-gold px-5 py-2.5 rounded-xl text-sm font-bold">
+            <Link href={theatreSlug ? `/order?t=${theatreSlug}` : "/order"} className="btn-gold px-5 py-2.5 rounded-xl text-sm font-bold">
               Browse Menu
             </Link>
           </div>

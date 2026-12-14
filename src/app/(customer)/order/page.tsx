@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"; // always fresh menu data
 
 interface OrderPageProps {
-  searchParams: Promise<{ audi?: string; seat?: string; sig?: string; t?: string }>;
+  searchParams: Promise<{ audi?: string; seat?: string; sig?: string; t?: string; theatre?: string; ""?: string }>;
 }
 
 export default async function OrderPage({ searchParams }: OrderPageProps) {
@@ -26,6 +26,7 @@ export default async function OrderPage({ searchParams }: OrderPageProps) {
   const rawAudi = params.audi?.trim() ?? null;
   const rawSeat = params.seat?.trim() ?? null;
   const rawSig  = params.sig?.trim()  ?? null;
+  const rawSlug = params.t?.trim() || params[""]?.trim() || params.theatre?.trim() || undefined;
 
   const sigValid = rawAudi && rawSeat && rawSig
     ? verifySeatSignature(rawAudi, rawSeat, rawSig)
@@ -35,7 +36,7 @@ export default async function OrderPage({ searchParams }: OrderPageProps) {
   const qrSeat   = sigValid ? rawSeat : null;
 
   // ── Step 2: Resolve theatre ───────────────────────────────────────────────
-  // Priority: audi-derived theatre (from QR) > slug param ?t= > first active theatre
+  // Priority: audi-derived theatre (from QR) > slug param (?t= or ?=) > first active theatre
   let theatre = null;
   if (qrAudiId) {
     // QR scan: look up the theatre that owns this auditorium
@@ -43,7 +44,7 @@ export default async function OrderPage({ searchParams }: OrderPageProps) {
   }
   if (!theatre) {
     // Fallback: use slug or pick first active theatre
-    theatre = await getActiveTheatre(params.t);
+    theatre = await getActiveTheatre(rawSlug);
   }
 
   if (!theatre) {

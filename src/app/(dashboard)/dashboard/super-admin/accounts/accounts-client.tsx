@@ -49,6 +49,7 @@ interface AccountsClientProps {
   currentUserId: string;
   theatres?: { id: string; name: string }[];
   effectiveTheatreId?: string;
+  isAllTheatresView?: boolean;
 }
 
 const ROLE_META: Record<
@@ -462,11 +463,13 @@ export function AccountsClient({
   currentUserId,
   theatres,
   effectiveTheatreId,
+  isAllTheatresView,
 }: AccountsClientProps) {
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [editingPermissions, setEditingPermissions] = useState<ProfileWithEmail | null>(null);
+  const theatreNameMap = new Map((theatres ?? []).map((t) => [t.id, t.name]));
 
   const handleToggleActive = (profileId: string, currentStatus: boolean) => {
     startTransition(async () => {
@@ -515,7 +518,8 @@ export function AccountsClient({
       <div className="flex items-center justify-between">
         <p className="text-sm text-slate-500">
           {initialProfiles.length} account
-          {initialProfiles.length !== 1 ? "s" : ""} in your theatre
+          {initialProfiles.length !== 1 ? "s" : ""}{" "}
+          {isAllTheatresView ? "across all theatres" : "in this theatre"}
         </p>
         <Button
           onClick={() => setShowCreate(true)}
@@ -581,11 +585,16 @@ export function AccountsClient({
                           <User className="w-4 h-4 text-slate-400" />
                         </div>
                         <div>
-                          <div className="text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                          <div className="text-sm font-medium text-slate-700 flex items-center gap-1.5 flex-wrap">
                             {profile.full_name || "Unknown User"}
                             {isMe && (
                               <span className="text-[10px] bg-slate-50 text-slate-400 px-1.5 py-0.5 rounded">
                                 YOU
+                              </span>
+                            )}
+                            {isAllTheatresView && theatreNameMap.get(profile.theatre_id) && (
+                              <span className="text-[10px] font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/20 px-1.5 py-0.5 rounded">
+                                {theatreNameMap.get(profile.theatre_id)}
                               </span>
                             )}
                           </div>

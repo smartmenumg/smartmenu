@@ -448,17 +448,19 @@ export function AdminOrdersClient({
             </button>
           )}
 
-          <button
-            onClick={handleDayEnd}
-            disabled={dayEndLoading}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all disabled:opacity-50 ${
-              isDayEnded
-                ? "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
-                : "bg-red-50 text-red-600 border-red-300 hover:bg-red-100"
-            }`}
-          >
-            {isDayEnded ? <><Sun className="w-3 h-3" /> Start Day</> : <><Moon className="w-3 h-3" /> Day End</>}
-          </button>
+          {!isAllView && (
+            <button
+              onClick={handleDayEnd}
+              disabled={dayEndLoading}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all disabled:opacity-50 ${
+                isDayEnded
+                  ? "bg-green-50 text-green-700 border-green-300 hover:bg-green-100"
+                  : "bg-red-50 text-red-600 border-red-300 hover:bg-red-100"
+              }`}
+            >
+              {isDayEnded ? <><Sun className="w-3 h-3" /> Start Day</> : <><Moon className="w-3 h-3" /> Day End</>}
+            </button>
+          )}
 
           <div className="relative">
             <button

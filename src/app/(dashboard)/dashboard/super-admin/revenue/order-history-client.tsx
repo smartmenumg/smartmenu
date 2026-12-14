@@ -33,6 +33,7 @@ interface OrderHistoryClientProps {
     label?: string;
     error?: string;
   }>;
+  theatreNames?: Record<string, string>;
 }
 
 export function OrderHistoryClient({
@@ -40,6 +41,7 @@ export function OrderHistoryClient({
   initialOrders,
   initialLabel,
   fetchOrderHistory,
+  theatreNames,
 }: OrderHistoryClientProps) {
   const [metrics, setMetrics] = useState<OrderHistoryMetrics>(initialMetrics);
   const [orders, setOrders]   = useState<OrderWithDetails[]>(initialOrders);
@@ -103,6 +105,7 @@ export function OrderHistoryClient({
           "Date":              new Date(o.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" }),
           "Time":              new Date(o.created_at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata" }),
           "Order ID":          o.id.slice(0, 8).toUpperCase(),
+          ...(theatreNames ? { "Theatre": theatreNames[o.theatre_id] ?? o.theatre_id } : {}),
           "Customer":          o.customer_name,
           "Mobile":            o.mobile,
           "Screen":            o.auditoriums?.name ?? "",
@@ -347,6 +350,13 @@ export function OrderHistoryClient({
                           <span className="font-mono text-xs text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
                             #{order.id.slice(0, 8).toUpperCase()}
                           </span>
+                          {theatreNames?.[order.theatre_id] && (
+                            <div className="mt-1">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-700 border border-amber-500/20">
+                                {theatreNames[order.theatre_id]}
+                              </span>
+                            </div>
+                          )}
                         </td>
                         <td className="px-5 py-3">
                           <div className="font-medium text-slate-700">{order.customer_name}</div>

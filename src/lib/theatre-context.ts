@@ -115,3 +115,19 @@ export async function getActiveTheatreName(): Promise<string> {
 
   return data?.name ?? "All Theatres";
 }
+
+/**
+ * Gets the exact theatre name for a given theatre UUID.
+ * Use this on theatre-specific pages (QR codes, menu, etc.) so "All Theatres"
+ * is never displayed when operating on a concrete fallback theatre.
+ */
+export async function getTheatreNameById(theatreId: string): Promise<string> {
+  const admin = await createAdminClient();
+  const { data } = await admin
+    .from("theatres")
+    .select("name")
+    .eq("id", theatreId)
+    .single<{ name: string }>();
+
+  return data?.name ?? "—";
+}

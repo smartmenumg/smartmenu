@@ -76,7 +76,7 @@ export async function updateCategory(
   id: string,
   formData: FormData
 ): Promise<{ error?: string }> {
-  await requireRole("menu", "admin", "super_admin");
+  const session = await requireRole("menu", "admin", "super_admin");
 
   const parsed = categorySchema.safeParse({
     name: formData.get("name"),
@@ -89,7 +89,8 @@ export async function updateCategory(
   const { error } = await (adminClient as any)
     .from("categories")
     .update({ name: parsed.data.name, display_order: parsed.data.display_order })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("theatre_id", session.theatreId);
 
   if (error) {
     if (error.code === "23505") return { error: "A category with this name already exists." };
@@ -103,7 +104,7 @@ export async function updateCategory(
 // ─── Delete (soft-delete) category ───────────────────────────────────────────
 
 export async function deleteCategory(id: string): Promise<{ error?: string }> {
-  await requireRole("menu", "admin", "super_admin");
+  const session = await requireRole("menu", "admin", "super_admin");
 
   const adminClient = await createAdminClient();
 
@@ -112,6 +113,7 @@ export async function deleteCategory(id: string): Promise<{ error?: string }> {
     .from("products")
     .select("id", { count: "exact", head: true })
     .eq("category_id", id)
+    .eq("theatre_id", session.theatreId)
     .eq("active", true);
 
   if (count && count > 0) {
@@ -119,7 +121,11 @@ export async function deleteCategory(id: string): Promise<{ error?: string }> {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (adminClient as any).from("categories").update({ active: false }).eq("id", id);
+  const { error } = await (adminClient as any)
+    .from("categories")
+    .update({ active: false })
+    .eq("id", id)
+    .eq("theatre_id", session.theatreId);
   if (error) return { error: error.message };
 
   revalidatePath(MENU_PATH);

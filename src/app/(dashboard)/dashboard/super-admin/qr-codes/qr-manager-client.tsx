@@ -296,7 +296,7 @@ export function QRManagerClient({
         ctx.lineTo(W_PX, fBandY);
         ctx.stroke();
 
-        const footerText = `${theatreName || "Veer Cinema, Satna/khandwa"}  ·  ${audiName}  ·  Seat ${seat}`;
+        const footerText = `${theatreName || "Veer Cinema"}  ·  ${audiName}  ·  Seat ${seat}`;
         // Auto-scale font size so text never overflows
         let footerFontSize = SCALE * 10;
         ctx.font = `bold ${footerFontSize}px Arial, sans-serif`;

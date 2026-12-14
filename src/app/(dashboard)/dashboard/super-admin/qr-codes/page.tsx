@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { getCurrentProfile } from "@/lib/auth/actions";
 import { getAuditoriumsWithLayout } from "@/lib/admin/qr-actions";
-import { getEffectiveTheatreIdStrict, getActiveTheatreName } from "@/lib/theatre-context";
+import { getEffectiveTheatreIdStrict, getTheatreNameById } from "@/lib/theatre-context";
 import { signSeat } from "@/lib/admin/qr-utils";
 import { QRManagerClient } from "./qr-manager-client";
 
@@ -28,7 +28,7 @@ export default async function QRCodesPage() {
   }
 
   const effectiveTheatreId = await getEffectiveTheatreIdStrict();
-  const activeTheatreName = await getActiveTheatreName();
+  const activeTheatreName = await getTheatreNameById(effectiveTheatreId);
   const auditoriums = await getAuditoriumsWithLayout();
 
   // Detect base URL from request headers for accurate QR links

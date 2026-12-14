@@ -57,7 +57,7 @@ export async function getOrderById(orderId: string): Promise<OrderWithDetails | 
   if (!session) return null;
 
   const admin = await createAdminClient();
-  const { data, error } = await admin
+  let query = admin
     .from("orders")
     .select(`
       *,
@@ -65,8 +65,13 @@ export async function getOrderById(orderId: string): Promise<OrderWithDetails | 
       order_items ( * ),
       payments ( * )
     `)
-    .eq("id", orderId)
-    .single();
+    .eq("id", orderId);
+
+  if (session.profile.role !== "super_admin") {
+    query = query.eq("theatre_id", session.profile.theatre_id);
+  }
+
+  const { data, error } = await query.single();
 
   if (error || !data) {
     console.error("getOrderById error:", error);

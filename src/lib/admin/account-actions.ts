@@ -1,9 +1,8 @@
 "use server";
 
 import { createAdminClient } from "@/lib/supabase/server";
-import { getCurrentProfile } from "@/lib/auth/actions";
-import { createStaffUser } from "@/lib/auth/actions";
-import { getEffectiveTheatreIdStrict } from "@/lib/theatre-context";
+import { getCurrentProfile, createStaffUser } from "@/lib/auth/actions";
+import { getEffectiveTheatreId } from "@/lib/theatre-context";
 import { createUserSchema } from "@/lib/validations/schemas";
 import { revalidatePath } from "next/cache";
 import { logAudit } from "@/lib/audit/logger";
@@ -11,6 +10,7 @@ import type { UserRole } from "@/types/database";
 
 export interface ProfileWithEmail {
   id: string;
+  theatre_id: string;
   role: UserRole;
   full_name: string | null;
   active: boolean;
@@ -19,20 +19,38 @@ export interface ProfileWithEmail {
   email?: string; 
 }
 
-export async function getProfiles(): Promise<ProfileWithEmail[]> {
+async function getAccountsScope() {
   const session = await getCurrentProfile();
-  if (!session || session.profile.role !== "super_admin") {
-    return [];
-  }
+  if (!session) return null;
+
+  const { role, permissions, theatre_id } = session.profile;
+  const isSuperAdmin = role === "super_admin";
+  const isAccountsAdmin = role === "admin" && permissions?.includes("accounts");
+
+  if (!isSuperAdmin && !isAccountsAdmin) return null;
+
+  const effectiveTheatreId = isSuperAdmin
+    ? await getEffectiveTheatreId() // null = All Theatres
+    : theatre_id;
+
+  return { session, isSuperAdmin, effectiveTheatreId };
+}
+
+export async function getProfiles(): Promise<ProfileWithEmail[]> {
+  const scope = await getAccountsScope();
+  if (!scope) return [];
 
   const admin = await createAdminClient();
-  const effectiveTheatreId = await getEffectiveTheatreIdStrict();
-
-  const { data, error } = await admin
+  let query = admin
     .from("profiles")
     .select("*")
-    .eq("theatre_id", effectiveTheatreId)
     .order("created_at", { ascending: false });
+
+  if (scope.effectiveTheatreId !== null) {
+    query = query.eq("theatre_id", scope.effectiveTheatreId);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("getProfiles error:", error);
@@ -43,31 +61,38 @@ export async function getProfiles(): Promise<ProfileWithEmail[]> {
 }
 
 export async function toggleProfileActive(profileId: string, currentStatus: boolean) {
-  const session = await getCurrentProfile();
-  if (!session || session.profile.role !== "super_admin") {
+  const scope = await getAccountsScope();
+  if (!scope) {
     return { error: "Unauthorized" };
   }
 
   // Prevent self-deactivation
-  if (profileId === session.user.id) {
+  if (profileId === scope.session.user.id) {
     return { error: "You cannot deactivate your own account" };
   }
 
-  const effectiveTheatreId = await getEffectiveTheatreIdStrict();
   const admin = await createAdminClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (admin as any)
+  let query = (admin as any)
     .from("profiles")
     .update({ active: !currentStatus, updated_at: new Date().toISOString() })
-    .eq("id", profileId)
-    .eq("theatre_id", effectiveTheatreId);
+    .eq("id", profileId);
+
+  if (scope.effectiveTheatreId !== null) {
+    query = query.eq("theatre_id", scope.effectiveTheatreId);
+  }
+  if (!scope.isSuperAdmin) {
+    query = query.neq("role", "super_admin");
+  }
+
+  const { error } = await query;
 
   if (error) {
     return { error: error.message };
   }
 
   await logAudit({
-    userId: session.user.id,
+    userId: scope.session.user.id,
     action: currentStatus ? "account.disabled" : "account.enabled",
     entityType: "profile",
     entityId: profileId,
@@ -78,8 +103,8 @@ export async function toggleProfileActive(profileId: string, currentStatus: bool
 }
 
 export async function updateProfileRole(profileId: string, newRole: UserRole) {
-  const session = await getCurrentProfile();
-  if (!session || session.profile.role !== "super_admin") {
+  const scope = await getAccountsScope();
+  if (!scope) {
     return { error: "Unauthorized" };
   }
 
@@ -88,25 +113,32 @@ export async function updateProfileRole(profileId: string, newRole: UserRole) {
   }
 
   // Prevent self-demotion
-  if (profileId === session.user.id) {
+  if (profileId === scope.session.user.id) {
     return { error: "You cannot demote your own super admin role" };
   }
 
-  const effectiveTheatreId = await getEffectiveTheatreIdStrict();
   const admin = await createAdminClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (admin as any)
+  let query = (admin as any)
     .from("profiles")
     .update({ role: newRole, updated_at: new Date().toISOString() })
-    .eq("id", profileId)
-    .eq("theatre_id", effectiveTheatreId);
+    .eq("id", profileId);
+
+  if (scope.effectiveTheatreId !== null) {
+    query = query.eq("theatre_id", scope.effectiveTheatreId);
+  }
+  if (!scope.isSuperAdmin) {
+    query = query.neq("role", "super_admin");
+  }
+
+  const { error } = await query;
 
   if (error) {
     return { error: error.message };
   }
 
   await logAudit({
-    userId: session.user.id,
+    userId: scope.session.user.id,
     action: "account.updated",
     entityType: "profile",
     entityId: profileId,
@@ -118,26 +150,33 @@ export async function updateProfileRole(profileId: string, newRole: UserRole) {
 }
 
 export async function updateProfilePermissions(profileId: string, permissions: string[]) {
-  const session = await getCurrentProfile();
-  if (!session || session.profile.role !== "super_admin") {
+  const scope = await getAccountsScope();
+  if (!scope) {
     return { error: "Unauthorized" };
   }
 
-  const effectiveTheatreId = await getEffectiveTheatreIdStrict();
   const admin = await createAdminClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { error } = await (admin as any)
+  let query = (admin as any)
     .from("profiles")
     .update({ permissions, updated_at: new Date().toISOString() })
-    .eq("id", profileId)
-    .eq("theatre_id", effectiveTheatreId);
+    .eq("id", profileId);
+
+  if (scope.effectiveTheatreId !== null) {
+    query = query.eq("theatre_id", scope.effectiveTheatreId);
+  }
+  if (!scope.isSuperAdmin) {
+    query = query.neq("role", "super_admin");
+  }
+
+  const { error } = await query;
 
   if (error) {
     return { error: error.message };
   }
 
   await logAudit({
-    userId: session.user.id,
+    userId: scope.session.user.id,
     action: "account.updated",
     entityType: "profile",
     entityId: profileId,
@@ -149,8 +188,8 @@ export async function updateProfilePermissions(profileId: string, permissions: s
 }
 
 /**
- * Server action: create a new staff account for this theatre.
- * Super admin only. Wraps createStaffUser + validates + revalidates UI.
+ * Server action: create a new staff account for a theatre.
+ * Super admin (or admin with accounts permission, scoped to their own theatre).
  */
 export async function createStaffAccount(params: {
   email: string;
@@ -160,8 +199,8 @@ export async function createStaffAccount(params: {
   permissions: string[];
   theatre_id: string;
 }): Promise<{ error?: string }> {
-  const session = await getCurrentProfile();
-  if (!session || session.profile.role !== "super_admin") {
+  const scope = await getAccountsScope();
+  if (!scope) {
     return { error: "Unauthorized" };
   }
 
@@ -176,14 +215,18 @@ export async function createStaffAccount(params: {
     return { error: parsed.error.issues[0].message };
   }
 
+  const targetTheatreId = scope.isSuperAdmin
+    ? (params.theatre_id || scope.effectiveTheatreId || scope.session.profile.theatre_id)
+    : scope.session.profile.theatre_id;
+
   const result = await createStaffUser({
     email: parsed.data.email,
     password: parsed.data.password,
     role: parsed.data.role,
     fullName: parsed.data.full_name,
     permissions: params.permissions,
-    theatreId: params.theatre_id,
-    createdBy: session.user.id,
+    theatreId: targetTheatreId,
+    createdBy: scope.session.user.id,
   });
 
   if (result.error) return { error: result.error };

@@ -11,7 +11,12 @@ export interface AuditLogWithUser extends AuditLog {
 
 export async function getAuditLogs(): Promise<AuditLogWithUser[]> {
   const session = await getCurrentProfile();
-  if (!session || session.profile.role !== "super_admin") {
+  if (!session) return [];
+
+  const { role, permissions, theatre_id } = session.profile;
+  const isSuperAdmin = role === "super_admin";
+  const isAuditAdmin = role === "admin" && permissions?.includes("audit_logs");
+  if (!isSuperAdmin && !isAuditAdmin) {
     return [];
   }
 
@@ -19,7 +24,9 @@ export async function getAuditLogs(): Promise<AuditLogWithUser[]> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const adminAny = admin as any;
 
-  const effectiveTheatreId = await getEffectiveTheatreId();
+  const effectiveTheatreId = isSuperAdmin
+    ? await getEffectiveTheatreId()
+    : theatre_id;
 
   // Fetch logs (system-wide)
   const logsQuery = adminAny

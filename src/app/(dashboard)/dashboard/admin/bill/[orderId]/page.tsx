@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/actions";
-import { getEffectiveTheatreIdStrict } from "@/lib/theatre-context";
+import { getEffectiveTheatreId } from "@/lib/theatre-context";
 import { redirect } from "next/navigation";
 import { BillPrintClient } from "./bill-print-client";
 
@@ -11,15 +11,19 @@ export default async function BillPage({ params }: { params: Promise<{ orderId: 
     redirect("/auth/login");
   }
 
-  const effectiveTheatreId = await getEffectiveTheatreIdStrict();
+  const effectiveTheatreId = await getEffectiveTheatreId();
   const admin = await createAdminClient();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: order } = await (admin as any)
+  let orderQuery = (admin as any)
     .from("orders")
     .select("*, auditoriums(name), order_items(*), payments(*)")
-    .eq("id", orderId)
-    .eq("theatre_id", effectiveTheatreId)
-    .single();
+    .eq("id", orderId);
+
+  if (effectiveTheatreId !== null) {
+    orderQuery = orderQuery.eq("theatre_id", effectiveTheatreId);
+  }
+
+  const { data: order } = await orderQuery.single();
 
   if (!order) redirect("/dashboard/admin");
 
@@ -27,7 +31,7 @@ export default async function BillPage({ params }: { params: Promise<{ orderId: 
   const { data: theatre } = await (admin as any)
     .from("theatres")
     .select("name, address")
-    .eq("id", effectiveTheatreId)
+    .eq("id", order.theatre_id)
     .single();
 
   return <BillPrintClient order={order} theatre={theatre} />;

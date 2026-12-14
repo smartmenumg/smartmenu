@@ -2,6 +2,7 @@ import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentProfile } from "@/lib/auth/actions";
 import { getOrderHistory } from "@/lib/admin/revenue-actions";
+import { getAllTheatres, getEffectiveTheatreId } from "@/lib/theatre-context";
 import { OrderHistoryClient } from "./order-history-client";
 
 export const metadata: Metadata = {
@@ -27,7 +28,11 @@ export default async function OrderHistoryPage() {
   }
 
   // Default: load today's data server-side for initial render
-  const result = await getOrderHistory({ preset: "today" });
+  const [result, effectiveTheatreId, allTheatres] = await Promise.all([
+    getOrderHistory({ preset: "today" }),
+    getEffectiveTheatreId(),
+    role === "super_admin" ? getAllTheatres() : Promise.resolve([]),
+  ]);
 
   if (result.error || !result.metrics) {
     return (
@@ -40,12 +45,18 @@ export default async function OrderHistoryPage() {
     );
   }
 
+  const theatreNames =
+    role === "super_admin" && effectiveTheatreId === null
+      ? Object.fromEntries(allTheatres.map((t) => [t.id, t.name]))
+      : undefined;
+
   return (
     <OrderHistoryClient
       initialMetrics={result.metrics}
       initialOrders={result.orders ?? []}
       initialLabel={result.label ?? "Today"}
       fetchOrderHistory={getOrderHistory}
+      theatreNames={theatreNames}
     />
   );
 }

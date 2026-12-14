@@ -159,11 +159,11 @@ export async function getActiveTheatre(slug?: string) {
     .from("theatres")
     .select("id, name, slug")
     .eq("active", true);
-    
+
   if (slug) {
-    query = query.eq("slug", slug);
+    query = query.eq("slug", slug.trim().toLowerCase());
   } else {
-    query = query.limit(1);
+    query = query.order("created_at", { ascending: true }).limit(1);
   }
 
   const { data } = await query.maybeSingle<{ id: string; name: string; slug: string }>();

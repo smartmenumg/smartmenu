@@ -117,7 +117,8 @@ export async function updateProduct(
   const { error } = await (adminClient as any)
     .from("products")
     .update(parsed.data)
-    .eq("id", id);
+    .eq("id", id)
+    .eq("theatre_id", session.theatreId);
 
   if (error) return { error: error.message };
 
@@ -147,7 +148,8 @@ export async function toggleProductAvailability(
   const { error } = await (adminClient as any)
     .from("products")
     .update({ available })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("theatre_id", session.theatreId);
 
   if (error) return { error: error.message };
 
@@ -174,7 +176,8 @@ export async function deleteProduct(id: string): Promise<{ error?: string }> {
   const { error } = await (adminClient as any)
     .from("products")
     .update({ active: false })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("theatre_id", session.theatreId);
 
   if (error) return { error: error.message };
 
