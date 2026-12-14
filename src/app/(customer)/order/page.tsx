@@ -26,7 +26,15 @@ export default async function OrderPage({ searchParams }: OrderPageProps) {
   const rawAudi = params.audi?.trim() ?? null;
   const rawSeat = params.seat?.trim() ?? null;
   const rawSig  = params.sig?.trim()  ?? null;
-  const rawSlug = params.t?.trim() || params[""]?.trim() || params.theatre?.trim() || undefined;
+  const valuelessKey = Object.entries(params).find(
+    ([k, v]) => !["audi", "seat", "sig", "t", "theatre", ""].includes(k) && v === ""
+  )?.[0];
+  const rawSlug =
+    params.t?.trim() ||
+    params[""]?.trim() ||
+    params.theatre?.trim() ||
+    valuelessKey?.trim() ||
+    undefined;
 
   const sigValid = rawAudi && rawSeat && rawSig
     ? verifySeatSignature(rawAudi, rawSeat, rawSig)

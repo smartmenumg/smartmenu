@@ -27,7 +27,35 @@ const PERMISSION_SEGMENT_MAP: Record<string, string[]> = {
 const PUBLIC_PREFIXES = ["/order", "/track", "/my-orders", "/auth", "/api", "/_next", "/favicon", "/terms", "/privacy", "/refund"];
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { pathname, searchParams, search } = request.nextUrl;
+
+  // Normalize shorthand theatre menu URLs like /order?=seoni or /order?seoni → /order?t=seoni
+  if (
+    (pathname === "/order" || pathname === "/my-orders") &&
+    !searchParams.has("t") &&
+    !searchParams.has("theatre") &&
+    !searchParams.has("audi")
+  ) {
+    let shorthandSlug = searchParams.get("")?.trim() ?? "";
+
+    if (!shorthandSlug && search.startsWith("?=")) {
+      shorthandSlug = decodeURIComponent(search.slice(2).split("&")[0]).trim();
+    }
+
+    if (!shorthandSlug) {
+      const entries = Array.from(searchParams.entries());
+      if (entries.length === 1 && entries[0][1] === "") {
+        shorthandSlug = entries[0][0].trim();
+      }
+    }
+
+    if (shorthandSlug && /^[a-zA-Z0-9_-]+$/.test(shorthandSlug)) {
+      const normalizedUrl = request.nextUrl.clone();
+      normalizedUrl.search = "";
+      normalizedUrl.searchParams.set("t", shorthandSlug.toLowerCase());
+      return NextResponse.redirect(normalizedUrl);
+    }
+  }
 
   // Always allow public paths and root landing page
   if (pathname === "/" || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) {
